@@ -148,24 +148,15 @@
       font-weight: 600;
       font-size: 0.75rem;
     }
-    .source {
-      margin: 0 1.5rem 1.5rem;
-      padding: 0.9rem 1rem;
-      color: #cbd5e1;
-      background: #1e293b;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      font-size: 0.82rem;
-    }
   </style>
 </head>
 <body>
   <header>
     <div>
       <h1>Dashboard de Motoristas</h1>
-      <p>Controle de Veículos • Índice comparativo de contribuição</p>
+      <p>Controle de Veículos • Ranking • Índice comparativo</p>
     </div>
-    <div class="badge">Fonte: aba 2026 • Índice comparativo</div>
+    <div class="badge">Fonte: Planilha Oficial • Índice comparativo</div>
   </header>
 
   <div class="controls">
@@ -174,16 +165,7 @@
       <select id="period">
         <option value="current" selected>Mês Atual</option>
         <option value="all">Todo o período</option>
-        <option value="2026-01">Janeiro 2026</option>
-        <option value="2026-02">Fevereiro 2026</option>
-        <option value="2026-03">Março 2026</option>
-        <option value="2026-04">Abril 2026</option>
-        <option value="2026-05">Maio 2026</option>
-        <option value="2026-06">Junho 2026</option>
-        <option value="2026-07">Julho 2026</option>
-        <option value="2026-08">Agosto 2026</option>
-        <option value="2026-09">Setembro 2026</option>
-        <option value="2026-10">Outubro 2026</option>
+        
       </select>
     </div>
     <div>
@@ -210,21 +192,20 @@
   </div>
 
   <div class="pesos-box">
-    <strong>Pesos ativos:</strong>
-    <div class="peso-item"><span class="peso-tag">Reposição</span> 0.1</div>
-    <div class="peso-item"><span class="peso-tag">Truck</span> 1.3</div>
-    <div class="peso-item"><span class="peso-tag">Toco</span> 1.1</div>
-    <div class="peso-item"><span class="peso-tag">3/4</span> 1.0</div>
-    <div class="peso-item"><span class="peso-tag">KM</span> ponderado no score</div>
-    <div class="peso-item"><span class="peso-tag">Dias +1</span> só conta com viagem real</div>
-    <div class="peso-item"><span class="peso-tag">Jornada extra</span> 10% do índice</div>
+    <strong>Índice comparativo:</strong>
+    <div class="peso-item"><span class="peso-tag">Viagens</span> 22,5%</div>
+    <div class="peso-item"><span class="peso-tag">Destinos</span> 22,5%</div>
+    <div class="peso-item"><span class="peso-tag">KM ponderado</span> 22,5%</div>
+    <div class="peso-item"><span class="peso-tag">Dias +1</span> 22,5%</div>
+    <div class="peso-item"><span class="peso-tag">Jornada extra produtiva</span> 10%</div>
+    <div class="peso-item">Bônus: jornada acima de 9h corridas + mais de uma saída produtiva no dia</div>
   </div>
 
   <div id="loading" class="loading">Carregando ranking...</div>
 
   <div id="app" class="container" style="display:none;">
     <div class="card">
-      <h2>Índice comparativo (0–100)</h2>
+      <h2>Índice Comparativo</h2>
       <div class="mes-badge" id="mes-badge">Mês atual</div>
       <div class="chart-container">
         <canvas id="pctChart"></canvas>
@@ -242,11 +223,11 @@
               <th>Motorista</th>
               <th>Viagens</th>
               <th>Destinos</th>
-              <th>KM ponderado</th>
+              <th>KM</th>
               <th>Reservas</th>
               <th>Dias ativos</th>
               <th>Dias +1</th>
-              <th>HE (h)</th>
+              <th>Jornadas extra*</th>
               <th>Índice</th>
             </tr>
           </thead>
@@ -257,9 +238,7 @@
   </div>
 
   <div class="source">
-    <strong>Como ler:</strong> o índice é comparativo entre os motoristas do recorte selecionado; não é percentual de meta atingida nem regra de premiação. Pesos: viagens 22,5%, destinos 22,5%, KM ponderado 22,5%, dias com mais de uma viagem 22,5% e jornada extra 10%.
-    Jornada extra = tempo diário acima de 9 horas corridas (8h de trabalho + 1h de refeição diluída), apurado uma vez por motorista/data. Usar mais de um veículo dentro das 9h não gera ponto extra; se houver várias saídas no mesmo turno, as horas extras são rateadas entre os registros para que filtros por operação não dupliquem a jornada.
-    Horários/duração ausentes ou inválidos não são presumidos como jornada normal ou extra. KM na tabela é ponderado por tipo de veículo e reposição.
+    Índice comparativo no recorte selecionado; não representa percentual de meta nem regra de premiação. O bônus de jornada considera PONTO_ON_MOT. a PONTO_OFF_MOT., mais de 9 horas corridas e mais de uma saída produtiva do CD no dia. Deslocamentos logísticos (CD, GB, garagem e transferências) não contam para esse bônus, mas permanecem na pontuação já existente.
   </div>
 
   <script>
@@ -273,83 +252,6 @@
     let rankChart = null;
     let pctChart = null;
     let isFirstLoad = true;
-
-    function populatePeriodOptions() {
-      const select = document.getElementById('period');
-      const previous = select.value || 'current';
-      const monthSet = new Set([`${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`]);
-      rawData.forEach(row => {
-        const d = parseDate(row.data);
-        if (d) monthSet.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
-      });
-      const monthNames = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
-      const options = [
-        { value: 'current', label: 'Mês Atual' },
-        { value: 'all', label: 'Todo o período' },
-        ...[...monthSet].sort((a, b) => b.localeCompare(a)).map(value => {
-          const [year, month] = value.split('-').map(Number);
-          return { value, label: `${monthNames[month - 1]} ${year}` };
-        })
-      ];
-      select.replaceChildren(...options.map(item => {
-        const option = document.createElement('option');
-        option.value = item.value;
-        option.textContent = item.label;
-        return option;
-      }));
-      select.value = options.some(item => item.value === previous) ? previous : 'current';
-    }
-
-    function headerValues(row, baseName) {
-      const keys = Object.keys(row).filter(key => key === baseName || key.startsWith(baseName + '_'));
-      keys.sort((a, b) => {
-        const suffix = key => Number((key.match(/_(\d+)$/) || [])[1] || 0);
-        return suffix(a) - suffix(b);
-      });
-      return keys.map(key => row[key]).filter(value => value !== undefined && String(value).trim() !== '');
-    }
-
-    function parseClockSeconds(value) {
-      if (value === null || value === undefined || String(value).trim() === '') return null;
-      const text = String(value).trim();
-      const numeric = Number(text.replace(',', '.'));
-      if (Number.isFinite(numeric) && numeric >= 0 && numeric < 1) return Math.round(numeric * 86400);
-      const match = text.match(/^(\d{1,3}):([0-5]?\d)(?::([0-5]?\d))?$/);
-      if (!match) return null;
-      return Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3] || 0);
-    }
-
-    function elapsedSeconds(start, end) {
-      if (start === null || end === null) return null;
-      let elapsed = end - start;
-      if (elapsed < 0) elapsed += 86400;
-      return elapsed <= 86400 ? elapsed : null;
-    }
-
-    function assignOvertimeShares(records) {
-      const shifts = new Map();
-      records.forEach(row => {
-        if (!row.dateKey || !row.motorista) return;
-        const key = `${row.motorista}|${row.dateKey}`;
-        if (!shifts.has(key)) shifts.set(key, { rows: [], duration: null });
-        const shift = shifts.get(key);
-        shift.rows.push(row);
-        if (row.totalSeconds !== null && row.totalSeconds <= 86400) {
-          shift.duration = shift.duration === null ? row.totalSeconds : Math.max(shift.duration, row.totalSeconds);
-        }
-        if (row.startSeconds !== null) {
-          row.offSeconds.forEach(off => {
-            const elapsed = elapsedSeconds(row.startSeconds, off);
-            if (elapsed !== null) shift.duration = shift.duration === null ? elapsed : Math.max(shift.duration, elapsed);
-          });
-        }
-      });
-      shifts.forEach(shift => {
-        const overtimeHours = shift.duration === null ? 0 : Math.max(0, shift.duration - 9 * 3600) / 3600;
-        const share = shift.rows.length ? overtimeHours / shift.rows.length : 0;
-        shift.rows.forEach(row => { row.overtimeHoursShare = share; });
-      });
-    }
 
     async function loadVeiculos() {
       return new Promise((resolve) => {
@@ -374,6 +276,49 @@
       });
     }
 
+    function normalizeHeader(value) {
+      return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    }
+    function getField(row, name) {
+      const wanted = normalizeHeader(name);
+      const key = Object.keys(row).find(k => normalizeHeader(k) === wanted);
+      return key === undefined ? '' : row[key];
+    }
+    function normalizeText(value) {
+      return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+    }
+    function parseClock(value) {
+      const match = String(value || '').trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+      if (!match) return null;
+      const h = Number(match[1]), m = Number(match[2]), s = Number(match[3] || 0);
+      if (h > 23 || m > 59 || s > 59) return null;
+      return h * 60 + m + s / 60;
+    }
+    function isLogisticsDestination(value) {
+      const dest = normalizeText(value);
+      return /(?:^|[^A-Z0-9])(?:CD|GB)(?:$|[^A-Z0-9])/.test(dest) ||
+        /\b(?:GARAGEM|GARAGENS|GARAGE|TRANSFERENCIA|TRANSFERENCIAS|REMANEJAMENTO|ABASTECIMENTO|MANUTENCAO|OFICINA|PATIO)\b/.test(dest);
+    }
+    function populatePeriodOptions() {
+      const select = document.getElementById('period');
+      const selected = select.value || 'current';
+      const labels = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+      const periods = [...new Set(rawData.map(r => {
+        const date = parseDate(r.data);
+        return date ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` : null;
+      }).filter(Boolean))].sort();
+      select.querySelectorAll('option[data-month="true"]').forEach(option => option.remove());
+      periods.forEach(value => {
+        const [year, month] = value.split('-').map(Number);
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = `${labels[month - 1]} ${year}`;
+        option.dataset.month = 'true';
+        select.appendChild(option);
+      });
+      select.value = [...select.options].some(option => option.value === selected) ? selected : 'current';
+    }
+
     async function loadData(silent = false) {
       if (!silent) {
         document.getElementById('loading').style.display = 'block';
@@ -387,43 +332,36 @@
           skipEmptyLines: true,
           complete: (results) => {
             rawData = results.data
-              .filter(r => r.MOTORISTA && r.MOTORISTA.trim())
-              .map((r, rowIndex) => {
-                const destStr = (r.DESTINO || '').toString();
+              .filter(r => String(getField(r, 'MOTORISTA') || '').trim())
+              .map(r => {
+                const destStr = String(getField(r, 'DESTINO') || '');
                 const destCount = Math.max(1, destStr.split(/\s*\/\s*/).filter(p => p.trim()).length);
-                const destUpper = destStr.toUpperCase();
-                const isRepos = /GARAG[AE]?M|TELERIO|TELE\s*RIO|LASA|C&V|MANUTEN|TESTE DE DIREÇÃO|CD QUEIMADOS|COBRANÇA DEVIDA|GARAGEM/.test(destUpper);
-                const placa = (r.VEICULO || '').toString().trim().toUpperCase();
+                const destUpper = normalizeText(destStr);
+                const isRepos = /GARAG[AE]?M|TELERIO|TELE\s*RIO|LASA|C&V|MANUTEN|TESTE DE DIRECAO|CD QUEIMADOS|COBRANCA DEVIDA|GARAGEM/.test(destUpper);
+                const placa = String(getField(r, 'VEICULO') || '').trim().toUpperCase();
                 const tipoVeiculo = mapaVeiculos[placa] || '';
                 const pesoVeiculo = PESO_VEICULO[tipoVeiculo] || 1.0;
+                const saida = String(getField(r, 'SAÍDA_VEÍCULO_CD') || '').trim();
+                const saidaMinutos = parseClock(saida);
+                const isReserva = destStr.trim().toUpperCase() === 'RESERVA';
                 let km = 0;
                 try {
-                  km = parseFloat(String(r.KM_PERCORRIDO || '0').replace(',', '.'));
-                  if (isNaN(km) || km < 0 || km > 500) km = 0; // ignora outliers
+                  km = parseFloat(String(getField(r, 'KM_PERCORRIDO') || '0').replace(',', '.'));
+                  if (isNaN(km) || km < 0 || km > 500) km = 0;
                 } catch (e) { km = 0; }
-                const date = parseDate(r.DATA);
-                const offSeconds = headerValues(r, 'PONTO_OFF_MOTO.').map(parseClockSeconds).filter(value => value !== null);
+                const isLogistics = isLogisticsDestination(destStr);
                 return {
-                  rowId: rowIndex,
-                  dateKey: date ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` : '',
-                  totalSeconds: parseClockSeconds(r.HORA_TOTAL_MOTORISTA),
-                  startSeconds: parseClockSeconds(r['PONTO_ON_MOT.']),
-                  offSeconds,
-                  overtimeHoursShare: 0,
-                  data: r.DATA,
-                  motorista: r.MOTORISTA.trim().toUpperCase(),
-                  veiculo: placa,
-                  tipoVeiculo,
-                  pesoVeiculo,
-                  destino: destStr,
-                  destinos: destCount,
-                  op: (r.OP || '').toString().toUpperCase(),
-                  isReserva: destStr.trim().toUpperCase() === 'RESERVA',
-                  isRepos,
+                  data: String(getField(r, 'DATA') || '').trim(),
+                  motorista: String(getField(r, 'MOTORISTA') || '').trim().toUpperCase(),
+                  veiculo: placa, tipoVeiculo, pesoVeiculo, destino: destStr, destinos: destCount,
+                  op: String(getField(r, 'OP') || '').toUpperCase(), isReserva, isRepos, isLogistics,
+                  saida, saidaMinutos,
+                  pontoOn: parseClock(getField(r, 'PONTO_ON_MOT.')),
+                  pontoOff: parseClock(getField(r, 'PONTO_OFF_MOT.')),
+                  isProductiveDeparture: saidaMinutos !== null && !!destStr.trim() && !isReserva && !isRepos && !isLogistics,
                   km
                 };
               });
-            assignOvertimeShares(rawData);
             populatePeriodOptions();
             resolve();
           },
@@ -465,104 +403,89 @@
       return filtered;
     }
 
-    function computeStats(data) {
-      const REPOS_WEIGHT = 0.1;
-      const byDriver = {};
-      const daysByDriver = {};
-      const destByDriver = {};
-      const reservaByDriver = {};
-      const weightedTrips = {};
-      const weightedDest = {};
-      const weightedKm = {};
-      const overtimeHoursByDriver = {};
-      const multiDays = {};
-      const dayTrips = {};
-      const dayHasReal = {};
+    function computeExtraEligibility(allData) {
+      const byDay = new Map();
+      allData.forEach(r => {
+        if (!r.data || !r.motorista) return;
+        const key = `${r.motorista}|${r.data}`;
+        if (!byDay.has(key)) byDay.set(key, { on: [], off: [], departures: new Set() });
+        const day = byDay.get(key);
+        if (r.pontoOn !== null) day.on.push(r.pontoOn);
+        if (r.pontoOff !== null) day.off.push(r.pontoOff);
+        if (r.isProductiveDeparture) day.departures.add(`${r.saidaMinutos}|${r.veiculo}`);
+      });
+      const eligible = new Set();
+      byDay.forEach((day, key) => {
+        if (!day.on.length || !day.off.length || day.departures.size <= 1) return;
+        const start = Math.min(...day.on);
+        const ends = day.off.map(value => value < start ? value + 1440 : value);
+        const durationMinutes = Math.max(...ends) - start;
+        if (durationMinutes > 9 * 60 && durationMinutes <= 24 * 60) eligible.add(key);
+      });
+      return eligible;
+    }
 
+    function computeStats(data, allData = data) {
+      const byDriver = {}, daysByDriver = {}, destByDriver = {}, reservaByDriver = {};
+      const weightedTrips = {}, weightedDest = {}, weightedKm = {};
       data.forEach(r => {
-        const mot = r.motorista;
-        if (!Object.prototype.hasOwnProperty.call(byDriver, mot)) {
-          byDriver[mot] = 0;
-          daysByDriver[mot] = new Set();
-          destByDriver[mot] = 0;
-          reservaByDriver[mot] = 0;
-          weightedTrips[mot] = 0;
-          weightedDest[mot] = 0;
-          weightedKm[mot] = 0;
-          overtimeHoursByDriver[mot] = 0;
+        if (!byDriver[r.motorista]) {
+          byDriver[r.motorista] = 0; daysByDriver[r.motorista] = new Set(); destByDriver[r.motorista] = 0;
+          reservaByDriver[r.motorista] = 0; weightedTrips[r.motorista] = 0; weightedDest[r.motorista] = 0; weightedKm[r.motorista] = 0;
         }
-        byDriver[mot]++;
-        destByDriver[mot] += r.destinos || 1;
-        if (r.isReserva) reservaByDriver[mot]++;
-        if (r.data) daysByDriver[mot].add(r.data);
-
-        const wRepos = r.isRepos ? REPOS_WEIGHT : 1.0;
-        const wVeiculo = r.pesoVeiculo || 1.0;
-        const w = wRepos * wVeiculo;
-        weightedTrips[mot] += w;
-        weightedDest[mot] += (r.destinos || 1) * w;
-        weightedKm[mot] += (r.km || 0) * w;
-        overtimeHoursByDriver[mot] += r.overtimeHoursShare || 0;
-
-        if (r.data) {
-          const key = `${mot}|${r.data}`;
-          dayTrips[key] = (dayTrips[key] || 0) + 1;
-          if (!r.isRepos) dayHasReal[key] = mot;
-        }
+        byDriver[r.motorista]++;
+        destByDriver[r.motorista] += r.destinos || 1;
+        if (r.isReserva) reservaByDriver[r.motorista]++;
+        if (r.data) daysByDriver[r.motorista].add(r.data);
+        const w = (r.isRepos ? 0.1 : 1.0) * (r.pesoVeiculo || 1.0);
+        weightedTrips[r.motorista] += w;
+        weightedDest[r.motorista] += (r.destinos || 1) * w;
+        weightedKm[r.motorista] += (r.km || 0) * w;
       });
 
+      const multiDays = {}, dayTrips = {}, dayHasReal = {};
+      data.forEach(r => {
+        const key = r.motorista + '|' + r.data;
+        dayTrips[key] = (dayTrips[key] || 0) + 1;
+        if (!r.isRepos) dayHasReal[key] = true;
+      });
       Object.keys(dayTrips).forEach(key => {
         const [mot] = key.split('|');
         if (dayTrips[key] > 1 && dayHasReal[key]) multiDays[mot] = (multiDays[mot] || 0) + 1;
       });
 
+      const eligibleExtraDays = computeExtraEligibility(allData);
+      const productiveDaysInView = new Set(data.filter(r => r.isProductiveDeparture).map(r => `${r.motorista}|${r.data}`));
+      const extraDays = {};
+      productiveDaysInView.forEach(key => {
+        if (!eligibleExtraDays.has(key)) return;
+        const [mot] = key.split('|');
+        extraDays[mot] = (extraDays[mot] || 0) + 1;
+      });
+
       const totalTrips = data.length;
-      const totalDestinos = data.reduce((sum, r) => sum + (r.destinos || 1), 0);
-      const totalWeightedTrips = Object.values(weightedTrips).reduce((sum, value) => sum + value, 0);
-      const maxTrips = Math.max(...Object.values(weightedTrips), 1);
-      const maxDestinos = Math.max(...Object.values(weightedDest), 1);
-      const maxKm = Math.max(...Object.values(weightedKm), 1);
-      const maxMulti = Math.max(...Object.values(multiDays), 1);
-      const maxOvertime = Math.max(...Object.values(overtimeHoursByDriver), 1);
-
+      const totalDestinos = data.reduce((s, r) => s + (r.destinos || 1), 0);
+      const totalWeightedTrips = Object.values(weightedTrips).reduce((a, b) => a + b, 0);
+      const maxTrips = Math.max(...Object.values(weightedTrips), 1), maxDestinos = Math.max(...Object.values(weightedDest), 1);
+      const maxKm = Math.max(...Object.values(weightedKm), 1), maxMulti = Math.max(...Object.values(multiDays), 1);
+      const maxExtra = Math.max(...Object.values(extraDays), 1);
       const list = Object.keys(byDriver).map(mot => {
-        const trips = byDriver[mot];
-        const destinos = destByDriver[mot];
-        const multi = multiDays[mot] || 0;
-        const wTrips = weightedTrips[mot] || 0;
-        const wDest = weightedDest[mot] || 0;
-        const wKm = weightedKm[mot] || 0;
-        const overtimeHours = overtimeHoursByDriver[mot] || 0;
-        const scoreTrips = (wTrips / maxTrips) * 100;
-        const scoreDest = (wDest / maxDestinos) * 100;
-        const scoreKm = (wKm / maxKm) * 100;
-        const scoreMulti = (multi / maxMulti) * 100;
-        const scoreOvertime = (overtimeHours / maxOvertime) * 100;
-        const combinado = scoreTrips * 0.225 + scoreDest * 0.225 + scoreKm * 0.225 + scoreMulti * 0.225 + scoreOvertime * 0.10;
-
-        return {
-          motorista: mot,
-          trips,
-          destinos,
-          reservas: reservaByDriver[mot] || 0,
-          days: daysByDriver[mot].size,
-          multiDays: multi,
-          weightedTrips: wTrips,
-          weightedDest: wDest,
-          weightedKm: wKm,
-          overtimeHours,
-          pctTrips: totalTrips ? (trips / totalTrips) * 100 : 0,
-          pctDestinos: totalDestinos ? (destinos / totalDestinos) * 100 : 0,
-          pctWeightedTrips: totalWeightedTrips ? (wTrips / totalWeightedTrips) * 100 : 0,
-          combinado
-        };
+        const trips = byDriver[mot], destinos = destByDriver[mot], multi = multiDays[mot] || 0, extra = extraDays[mot] || 0;
+        const wTrips = weightedTrips[mot] || 0, wDest = weightedDest[mot] || 0, wKm = weightedKm[mot] || 0;
+        const combinado = (wTrips / maxTrips) * 22.5 + (wDest / maxDestinos) * 22.5 +
+          (wKm / maxKm) * 22.5 + (multi / maxMulti) * 22.5 + (extra / maxExtra) * 10;
+        return { motorista: mot, trips, destinos, reservas: reservaByDriver[mot] || 0, days: daysByDriver[mot].size,
+          multiDays: multi, extraDays: extra, weightedTrips: wTrips, weightedDest: wDest, weightedKm: wKm,
+          pctTrips: totalTrips ? trips / totalTrips * 100 : 0,
+          pctDestinos: totalDestinos ? destinos / totalDestinos * 100 : 0,
+          pctWeightedTrips: totalWeightedTrips ? wTrips / totalWeightedTrips * 100 : 0, combinado };
       }).sort((a, b) => b.combinado - a.combinado);
-
       return { list, totalTrips, totalDestinos, totalDrivers: list.length };
     }
 
     function render(data) {
-      const stats = computeStats(data);
+      const periodAll = filterData(document.getElementById('period').value, '');
+      const stats = computeStats(data, periodAll);
       let sorted = [...stats.list].sort((a, b) => b.combinado - a.combinado);
       const topN = parseInt(document.getElementById('topN').value, 10) || 10;
       const top = sorted.slice(0, topN);
@@ -584,7 +507,7 @@
       document.getElementById('mes-badge-2').textContent = `Base: ${mesTexto}`;
       document.getElementById('table-title').textContent = `Top ${topN} — Tabela Detalhada`;
 
-      // Percentage chart
+      // Índice comparativo
       const ctx2 = document.getElementById('pctChart').getContext('2d');
       if (pctChart) pctChart.destroy();
       const pctData = top.map(d => d.combinado.toFixed(1));
@@ -593,7 +516,7 @@
         data: {
           labels: top.map(d => d.motorista),
           datasets: [{
-            label: 'Índice comparativo',
+            label: 'Índice (0–100)',
             data: pctData,
             backgroundColor: '#22d3ee',
             borderRadius: 6
@@ -604,7 +527,7 @@
           maintainAspectRatio: false,
           plugins: { legend: { display: false } },
           scales: {
-            y: { beginAtZero: true, max: 100, ticks: { color: '#94a3b8' }, grid: { color: '#334155' } },
+            y: { beginAtZero: true, max: 100, ticks: { color: '#94a3b8', callback: v => v }, grid: { color: '#334155' } },
             x: { ticks: { color: '#e2e8f0', maxRotation: 45, minRotation: 45, font: { size: 11 } }, grid: { display: false } }
           }
         }
@@ -612,19 +535,18 @@
 
       // Table
       const tbody = document.querySelector('#table tbody');
-      tbody.replaceChildren();
-      top.forEach((d, i) => {
+      tbody.replaceChildren(...top.map((d, i) => {
         const tr = document.createElement('tr');
-        const values = [i + 1, d.motorista, d.trips, d.destinos, Math.round(d.weightedKm), d.reservas, d.days, d.multiDays, d.overtimeHours.toFixed(1), d.combinado.toFixed(1)];
+        const values = [i + 1, d.motorista, d.trips, d.destinos, Math.round(d.weightedKm), d.reservas, d.days, d.multiDays, d.extraDays, d.combinado.toFixed(1)];
         values.forEach((value, index) => {
           const td = document.createElement('td');
-          td.textContent = String(value);
           if (index === 0) td.className = 'rank';
           if (index === values.length - 1) td.className = 'pct';
+          td.textContent = String(value);
           tr.appendChild(td);
         });
-        tbody.appendChild(tr);
-      });
+        return tr;
+      }));
 
       document.getElementById('loading').style.display = 'none';
       document.getElementById('app').style.display = 'grid';
@@ -658,7 +580,6 @@
     document.getElementById('opFilter').addEventListener('change', () => update(false));
     document.getElementById('refresh').addEventListener('click', async () => {
       rawData = [];
-      mapaVeiculos = {};
       await update(false);
     });
 

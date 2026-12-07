@@ -1,52 +1,35 @@
-# Dashboard de Motoristas - Controle de Veículos
+# Dashboard de Motoristas — índice comparativo
 
-Dashboard responsivo para visualização do ranking e aproveitamento dos motoristas.
+Dashboard responsivo que lê a planilha publicada do Google Sheets e apresenta um ranking comparativo. O app calcula no navegador e não altera a planilha.
 
-## Características
+## Filtros disponíveis
+- **Período:** mês atual, todo o período ou qualquer mês encontrado nos dados carregados.
+- **Operação:** todas, HT, CV, TL, LS ou GR.
+- **Top:** exibe 5, 10, 15 ou 20 motoristas.
 
-- **Fonte de dados ao vivo**: puxa diretamente da planilha publicada do Google Sheets (sem manipulação).
-- **Responsivo**: funciona bem no celular (vertical) e no monitor/apresentação (horizontal).
-- **Gráficos de barras**: ranking claro e percentual de aproveitamento (não usa gráfico de pizza).
-- **Filtros**: por mês e quantidade de motoristas no topo.
-- **Transparência**: mostra que os dados vêm da planilha oficial.
+## Como o índice é calculado
+Cada componente é normalizado em relação ao maior valor do componente entre os motoristas no recorte selecionado. O resultado é um **índice comparativo de 0 a 100**, não um percentual de meta, produtividade absoluta ou regra de premiação.
 
-## Como hospedar no GitHub Pages
+- **Viagens ponderadas (22,5%)**: mantém a contagem por linha e os pesos existentes de reposição (0,1) e veículo (Truck 1,3; Toco 1,1; 3/4 1,0).
+- **Destinos ponderados (22,5%)**: conserva a divisão de destinos separados por `/` e os mesmos pesos existentes.
+- **KM ponderado (22,5%)**: mantém a quilometragem e os pesos existentes.
+- **Dias +1 (22,5%)**: mantém a regra anterior de mais de uma linha no dia, desde que exista ao menos uma linha não classificada como reposição.
+- **Jornada extra produtiva (10%)**: conta dias em que o período entre o primeiro `PONTO_ON_MOT.` e o último `PONTO_OFF_MOT.` ultrapassa 9 horas corridas **e** há mais de uma saída produtiva do CD. O intervalo de almoço não é subtraído novamente, pois a regra usa o tempo corrido entre os pontos.
 
-1. Crie um repositório novo no GitHub (ex: `dashboard-motoristas`).
-2. Faça upload do arquivo `index.html` (e este README se quiser).
-3. Vá em **Settings → Pages**.
-4. Em **Source**, escolha a branch `main` (ou `master`) e a pasta `/ (root)`.
-5. Salve. Em alguns minutos o site estará disponível em:
-   `https://SEU-USUARIO.github.io/dashboard-motoristas/`
+Para o bônus, uma saída produtiva exige horário válido em `SAÍDA_VEÍCULO_CD` e destino de produção. Saídas identificadas como `RESERVA`, reposição ou deslocamento logístico (incluindo CD, GB, garagem, transferência, remanejamento, abastecimento, manutenção, oficina ou pátio) não contam como saídas produtivas. Saídas repetidas com o mesmo horário e veículo no mesmo dia são deduplicadas. **Essas exclusões valem apenas para o bônus; não removem as linhas das métricas já existentes.**
+
+Quando o filtro de operação está ativo, a jornada e a quantidade total de saídas são conferidas no dia completo, em todas as operações; o bônus aparece para a operação selecionada se houver nela ao menos uma saída produtiva daquele dia.
+
+## Colunas utilizadas
+Além dos campos existentes (`DATA`, `MOTORISTA`, `VEICULO`, `OP`, `DESTINO` e `KM_PERCORRIDO`), o bônus consulta `PONTO_ON_MOT.`, `PONTO_OFF_MOT.` e `SAÍDA_VEÍCULO_CD`. Os cabeçalhos são tratados sem diferenciar acentos, pontos, espaços ou caixa.
+
+## Segurança
+Os nomes dos motoristas da planilha são inseridos na tabela como texto, não como HTML executável. A planilha publicada continua sendo a fonte de dados; disponibilize-a apenas com as permissões adequadas.
+
+## Hospedagem no GitHub Pages
+1. Envie `index.html` para um repositório GitHub.
+2. Em **Settings → Pages**, selecione a branch principal e a pasta raiz.
+3. A página publicada ficará disponível no endereço GitHub Pages do repositório.
 
 ## Atualização dos dados
-
-Os dados são carregados automaticamente da planilha publicada toda vez que a página é aberta.  
-Não é necessário atualizar o código quando a planilha for alimentada.
-
-## Filtros
-
-- Período (mês)
-- Operação (HT, CV, TL, LS, GR ou Todas)
-- Critério de ranking (Destinos / Viagens / Dias com +1 viagem)
-- Quantidade no Top
-
-## Integração no painel CCO
-
-Para adicionar um link no painel CCO (`https://juanilgeral.github.io/dashboard-cco/index.html`), 
-insira um botão na área de filtros do header, por exemplo:
-
-```html
-<a href="https://juanilgeral.github.io/dashboard-motoristas/" target="_blank" 
-   style="background:rgba(8,14,24,.9);border:1px solid var(--line);color:var(--cyan);border-radius:999px;padding:5px 12px;font:700 .85rem Rajdhani,sans-serif;letter-spacing:.08em;text-decoration:none;">
-  MOTORISTAS
-</a>
-```
-
-Coloque dentro da `<div class="filtros" id="filtros">` junto aos outros botões.
-
-## Observações
-
-- A planilha é a fonte única e segura.
-- Ideal para apresentação em reunião e visualização pelos motoristas no celular.
-- Percentual de premiação pode ser definido posteriormente pela diretoria com base nos números exibidos.
+A planilha publicada é carregada ao abrir o painel e atualizada automaticamente a cada 30 segundos. O botão **Atualizar** força nova leitura dos dados.
