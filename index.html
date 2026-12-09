@@ -148,6 +148,19 @@
       font-weight: 600;
       font-size: 0.75rem;
     }
+    .dobras-panel { margin: 0 1.5rem 1.5rem; }
+    .dobras-panel[hidden] { display: none; }
+    .dobras-actions { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-bottom: 1rem; }
+    .dobras-actions button.secondary { background: #334155; color: var(--text); border: 1px solid #475569; }
+    .dobras-form { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; }
+    .dobras-form label { display: grid; gap: .35rem; }
+    .dobras-form input { background: #0f172a; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: .55rem .75rem; min-width: 220px; font-size: 1rem; }
+    .dobras-status { min-height: 1.5rem; color: #fbbf24; margin-top: .7rem; }
+    .dobras-table-wrap { overflow: auto; }
+    .dobras-table { max-width: 720px; margin: 1rem auto 0; }
+    .dobras-table td:last-child, .dobras-table th:last-child { text-align: right; }
+    .dobras-empty { text-align: center; color: #94a3b8; padding: 1.5rem; }
+    @media (max-width: 600px) { .dobras-panel { margin: 0 .75rem 1rem; } }
   </style>
 </head>
 <body>
@@ -189,6 +202,7 @@
       </select>
     </div>
     <button id="refresh">Atualizar</button>
+    <button id="openDobras" type="button">Comparativo de dobras 🔒</button>
   </div>
 
   <div class="pesos-box">
@@ -227,7 +241,6 @@
               <th>Reservas</th>
               <th>Dias ativos</th>
               <th>Dias +1</th>
-              <th>Jornadas extra*</th>
               <th>Índice</th>
             </tr>
           </thead>
@@ -240,6 +253,32 @@
   <div class="source">
     Índice comparativo no recorte selecionado; não representa percentual de meta nem regra de premiação. O bônus de jornada considera PONTO_ON_MOT. a PONTO_OFF_MOT., mais de 9 horas corridas e mais de uma saída produtiva do CD no dia. Deslocamentos logísticos (CD, GB, garagem e transferências) não contam para esse bônus, mas permanecem na pontuação já existente.
   </div>
+
+  <section id="dobrasPanel" class="card dobras-panel" hidden aria-labelledby="dobrasTitle">
+    <div class="dobras-actions">
+      <h2 id="dobrasTitle" style="margin:0; flex:1; text-align:left;">Comparativo de dobras</h2>
+      <button id="refreshDobras" type="button" class="secondary" hidden>Atualizar dobras</button>
+      <button id="logoutDobras" type="button" class="secondary" hidden>Sair</button>
+      <button id="closeDobras" type="button" class="secondary">Fechar</button>
+    </div>
+    <form id="dobrasLogin" class="dobras-form">
+      <label for="dobrasCode">Código de acesso
+        <input id="dobrasCode" type="password" autocomplete="current-password" required>
+      </label>
+      <button type="submit">Acessar</button>
+    </form>
+    <p id="dobrasStatus" class="dobras-status" role="status" aria-live="polite">Informe o código para visualizar somente o ranking de dobras.</p>
+    <div id="dobrasResults" hidden>
+      <p class="mes-badge" id="dobrasPeriod"></p>
+      <div class="dobras-table-wrap">
+        <table class="dobras-table">
+          <thead><tr><th>#</th><th>Motorista</th><th>Dias com dobra</th></tr></thead>
+          <tbody id="dobrasBody"></tbody>
+        </table>
+      </div>
+      <p class="mes-badge">Conta um dia com dobra quando há jornada superior a 9 horas corridas e mais de uma saída produtiva no dia. Deslocamentos logísticos não entram.</p>
+    </div>
+  </section>
 
   <script>
     const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTd77MkT5hd6gzTkMfzX2BVWY5Hqqfo3NluQY58mnOklN8--hPVIoe2CfzkbttnucJKbnJFiaPEWSmR/pub?gid=1559964021&single=true&output=csv';
@@ -537,7 +576,7 @@
       const tbody = document.querySelector('#table tbody');
       tbody.replaceChildren(...top.map((d, i) => {
         const tr = document.createElement('tr');
-        const values = [i + 1, d.motorista, d.trips, d.destinos, Math.round(d.weightedKm), d.reservas, d.days, d.multiDays, d.extraDays, d.combinado.toFixed(1)];
+        const values = [i + 1, d.motorista, d.trips, d.destinos, Math.round(d.weightedKm), d.reservas, d.days, d.multiDays, d.combinado.toFixed(1)];
         values.forEach((value, index) => {
           const td = document.createElement('td');
           if (index === 0) td.className = 'rank';
@@ -574,6 +613,103 @@
         console.error(e);
       }
     }
+
+    let dobrasAuthenticated = false;
+
+    function dobrasPeriodValue() {
+      const selected = document.getElementById('period').value;
+      if (selected !== 'current') return selected;
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function setDobrasAuthView(authenticated) {
+      dobrasAuthenticated = authenticated;
+      document.getElementById('dobrasLogin').hidden = authenticated;
+      document.getElementById('dobrasResults').hidden = !authenticated;
+      document.getElementById('refreshDobras').hidden = !authenticated;
+      document.getElementById('logoutDobras').hidden = !authenticated;
+      if (!authenticated) document.getElementById('dobrasBody').replaceChildren();
+    }
+
+    function labelDobrasPeriod(period) {
+      if (period === 'all') return 'Todo o período';
+      const [year, month] = period.split('-').map(Number);
+      const months = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+      return `${months[month - 1] || ''} ${year}`;
+    }
+
+    async function loadDobrasRanking() {
+      const status = document.getElementById('dobrasStatus');
+      status.textContent = 'Carregando comparativo…';
+      try {
+        const period = dobrasPeriodValue();
+        const response = await fetch(`/api/dobras?period=${encodeURIComponent(period)}`, { credentials: 'same-origin', cache: 'no-store' });
+        if (response.status === 401) {
+          setDobrasAuthView(false);
+          status.textContent = 'Informe o código de acesso para visualizar o comparativo.';
+          return;
+        }
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Não foi possível carregar o comparativo.');
+        const body = document.getElementById('dobrasBody');
+        body.replaceChildren();
+        result.ranking.forEach((entry, index) => {
+          const row = document.createElement('tr');
+          [index + 1, entry.motorista, entry.dobras].forEach((value, i) => {
+            const cell = document.createElement('td');
+            cell.textContent = String(value);
+            if (i === 0) cell.className = 'rank';
+            if (i === 2) cell.className = 'pct';
+            row.appendChild(cell);
+          });
+          body.appendChild(row);
+        });
+        if (!result.ranking.length) {
+          const row = document.createElement('tr');
+          const cell = document.createElement('td');
+          cell.colSpan = 3; cell.className = 'dobras-empty'; cell.textContent = 'Nenhuma dobra registrada neste período.';
+          row.appendChild(cell); body.appendChild(row);
+        }
+        document.getElementById('dobrasPeriod').textContent = `Base: ${labelDobrasPeriod(result.period)}`;
+        setDobrasAuthView(true);
+        status.textContent = '';
+      } catch (error) {
+        status.textContent = error.message || 'Erro ao carregar o comparativo.';
+      }
+    }
+
+    document.getElementById('openDobras').addEventListener('click', async () => {
+      document.getElementById('dobrasPanel').hidden = false;
+      await loadDobrasRanking();
+      document.getElementById('dobrasCode').focus();
+    });
+    document.getElementById('closeDobras').addEventListener('click', () => {
+      document.getElementById('dobrasPanel').hidden = true;
+    });
+    document.getElementById('dobrasLogin').addEventListener('submit', async event => {
+      event.preventDefault();
+      const input = document.getElementById('dobrasCode');
+      const status = document.getElementById('dobrasStatus');
+      status.textContent = 'Validando acesso…';
+      try {
+        const response = await fetch('/api/dobras/login', {
+          method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: input.value })
+        });
+        const result = await response.json();
+        input.value = '';
+        if (!response.ok) throw new Error(result.error || 'Código inválido.');
+        await loadDobrasRanking();
+      } catch (error) { status.textContent = error.message || 'Não foi possível validar o código.'; }
+    });
+    document.getElementById('refreshDobras').addEventListener('click', loadDobrasRanking);
+    document.getElementById('logoutDobras').addEventListener('click', async () => {
+      await fetch('/api/dobras/logout', { method: 'POST', credentials: 'same-origin' });
+      setDobrasAuthView(false);
+      document.getElementById('dobrasStatus').textContent = 'Sessão encerrada. Informe o código novamente para acessar.';
+    });
+    document.getElementById('period').addEventListener('change', () => { if (dobrasAuthenticated) loadDobrasRanking(); });
 
     document.getElementById('period').addEventListener('change', () => update(false));
     document.getElementById('topN').addEventListener('change', () => update(false));

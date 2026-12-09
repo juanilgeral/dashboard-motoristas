@@ -1,0 +1,13 @@
+{
+  "name": "dashboard-motoristas-dobras",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dashboard de motoristas com comparativo protegido de dobras",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

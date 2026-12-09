@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: dashboard-motoristas-dobras
+    runtime: node
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: DOBRAS_ACCESS_CODE
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
