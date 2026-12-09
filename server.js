@@ -116,11 +116,23 @@ function getEligibleDobras(csvText, period = 'all') {
     const ends = day.ends.map(value => value < start ? value + 1440 : value);
     const duration = Math.max(...ends) - start;
     if (duration <= 9 * 60 || duration > 24 * 60) continue;
-    const existing = counts.get(day.name) || { motorista: day.name, dobras: 0 };
-    existing.dobras++;
+
+    // A primeira saída é a viagem regular; cada saída produtiva adicional conta como uma dobra.
+    const dailyDobras = day.departures.size - 1;
+    const existing = counts.get(day.name) || {
+      motorista: day.name,
+      diasComDobra: 0,
+      totalDobras: 0,
+      dobrasPorDia: []
+    };
+    existing.diasComDobra++;
+    existing.totalDobras += dailyDobras;
+    existing.dobrasPorDia.push({ data: day.date, dobras: dailyDobras });
     counts.set(day.name, existing);
   }
-  return [...counts.values()].sort((a, b) => b.dobras - a.dobras || a.motorista.localeCompare(b.motorista, 'pt-BR'));
+  return [...counts.values()]
+    .map(entry => ({ ...entry, dobrasPorDia: entry.dobrasPorDia.sort((a, b) => a.data.localeCompare(b.data)) }))
+    .sort((a, b) => b.diasComDobra - a.diasComDobra || b.totalDobras - a.totalDobras || a.motorista.localeCompare(b.motorista, 'pt-BR'));
 }
 
 function safeEqual(a, b) {

@@ -1,13 +1,15 @@
 # Dashboard de Motoristas — comparativo protegido de dobras
 
-Esta versão mantém o painel do HTML atualizado e acrescenta uma área de comparativo de dobras protegida por código. A área protegida mostra **somente posição, motorista e quantidade de dias com dobra**.
+Esta versão mantém o painel do HTML atualizado e acrescenta uma área de comparativo de dobras protegida por código. A área protegida mostra **posição, motorista, dias com dobra, total de dobras e quantidade de dobras em cada data**.
 
 ## Regra de contagem
 
-Uma dobra é contabilizada uma vez por motorista e data quando as duas condições ocorrem juntas:
+Um dia é marcado como dia com dobra por motorista e data quando as duas condições ocorrem juntas:
 
 1. O intervalo entre o primeiro `PONTO_ON_MOT.` e o último `PONTO_OFF_MOT.` do dia ultrapassa 9 horas corridas.
 2. Há mais de uma saída produtiva distinta, identificada pelo horário em `SAÍDA_VEÍCULO_CD` e pelo veículo.
+
+As métricas são separadas: **dias com dobra** conta as datas elegíveis; **total de dobras** soma as saídas produtivas adicionais além da primeira em cada uma dessas datas. Assim, 2 saídas produtivas no dia contam como 1 dobra; 3 saídas contam como 2 dobras. A coluna “Dobras por dia” detalha a quantidade por data.
 
 Saídas para CD, GB, garagem, transferências, remanejamentos, abastecimento, manutenção, oficina e pátio não são produtivas para esse comparativo. Reservas e registros de reposição também não contam como saída produtiva. Várias lojas listadas em um único destino/saída continuam sendo uma única saída; linhas duplicadas da mesma saída são deduplicadas. O comparativo usa todos os registros do dia, independentemente do filtro de operação, para não dividir a jornada diária.
 

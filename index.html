@@ -157,8 +157,9 @@
     .dobras-form input { background: #0f172a; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: .55rem .75rem; min-width: 220px; font-size: 1rem; }
     .dobras-status { min-height: 1.5rem; color: #fbbf24; margin-top: .7rem; }
     .dobras-table-wrap { overflow: auto; }
-    .dobras-table { max-width: 720px; margin: 1rem auto 0; }
-    .dobras-table td:last-child, .dobras-table th:last-child { text-align: right; }
+    .dobras-table { max-width: 1080px; margin: 1rem auto 0; }
+    .dobras-table th:not(:nth-child(2)), .dobras-table td:not(:nth-child(2)) { text-align: center; }
+    .dobras-table .dobras-daily { min-width: 280px; text-align: left !important; color: #cbd5e1; font-size: .8rem; }
     .dobras-empty { text-align: center; color: #94a3b8; padding: 1.5rem; }
     @media (max-width: 600px) { .dobras-panel { margin: 0 .75rem 1rem; } }
   </style>
@@ -272,11 +273,11 @@
       <p class="mes-badge" id="dobrasPeriod"></p>
       <div class="dobras-table-wrap">
         <table class="dobras-table">
-          <thead><tr><th>#</th><th>Motorista</th><th>Dias com dobra</th></tr></thead>
+          <thead><tr><th>#</th><th>Motorista</th><th>Dias com dobra</th><th>Total de dobras</th><th>Dobras por dia (data: quantidade)</th></tr></thead>
           <tbody id="dobrasBody"></tbody>
         </table>
       </div>
-      <p class="mes-badge">Conta um dia com dobra quando há jornada superior a 9 horas corridas e mais de uma saída produtiva no dia. Deslocamentos logísticos não entram.</p>
+      <p class="mes-badge">“Dias com dobra” conta as datas elegíveis. “Total de dobras” conta cada saída produtiva além da primeira nesses dias; a coluna final mostra a quantidade por data. A jornada precisa passar de 9 horas corridas e ter mais de uma saída produtiva. Deslocamentos logísticos não entram.</p>
     </div>
   </section>
 
@@ -656,11 +657,16 @@
         body.replaceChildren();
         result.ranking.forEach((entry, index) => {
           const row = document.createElement('tr');
-          [index + 1, entry.motorista, entry.dobras].forEach((value, i) => {
+          const dates = entry.dobrasPorDia.map(item => {
+            const [year, month, day] = item.data.split('-');
+            return `${day}/${month}/${year}: ${item.dobras}`;
+          }).join(' · ');
+          [index + 1, entry.motorista, entry.diasComDobra, entry.totalDobras, dates].forEach((value, i) => {
             const cell = document.createElement('td');
             cell.textContent = String(value);
             if (i === 0) cell.className = 'rank';
-            if (i === 2) cell.className = 'pct';
+            if (i === 2 || i === 3) cell.className = 'pct';
+            if (i === 4) cell.className = 'dobras-daily';
             row.appendChild(cell);
           });
           body.appendChild(row);
@@ -668,7 +674,7 @@
         if (!result.ranking.length) {
           const row = document.createElement('tr');
           const cell = document.createElement('td');
-          cell.colSpan = 3; cell.className = 'dobras-empty'; cell.textContent = 'Nenhuma dobra registrada neste período.';
+          cell.colSpan = 5; cell.className = 'dobras-empty'; cell.textContent = 'Nenhuma dobra registrada neste período.';
           row.appendChild(cell); body.appendChild(row);
         }
         document.getElementById('dobrasPeriod').textContent = `Base: ${labelDobrasPeriod(result.period)}`;
